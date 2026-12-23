@@ -100,10 +100,23 @@ A straight joint is 0 degrees and the number grows as it bends.
 | --- | --- | --- |
 | Shoulder | trunk and upper arm | arm hanging down |
 | Elbow | upper arm and forearm | straight |
-| Hip | trunk and thigh | standing straight |
+| Shoulder, direction | side of the body and upper arm, seen along the trunk | out to the side; 90 is forward, -90 backward |
+| Hip | trunk and thigh, seen from the side of the body | standing straight; plus is forward, minus backward |
+| Hip, outwards | thigh and the plane that splits left from right | straight down; plus is away from the other leg |
 | Knee | thigh and shin | straight |
 | Ankle | shin and foot, minus 90 | foot at a right angle; plus is toes up, minus is toes down |
-| Trunk lean | trunk and vertical | upright |
+| Lean forward | trunk and vertical, seen from the side of the body | upright; minus is backward |
+| Lean left | trunk and the plane that splits left from right | upright; minus is to the right |
+
+Hip and lean are split in the order of the ISB standard: bending forward first, then sideways. They are not ISB angles in full,
+because a camera cannot see the bony landmarks that the standard uses, and the hip is measured from the trunk, not the pelvis.
+Turning of the upper arm and thigh about their own length is not measured.
+
+The arm direction is measured from the shoulder line. The hip line was tried too and gave the same errors, so the pose model's depth
+is the limit, not the reference line.
+
+Within 20 degrees of straight down or up an arm has no direction, because there it is mostly noise.
+`jointAngles` can take a measured "up", but the app does not measure one yet.
 
 An angle shows `--` when any point it needs is hidden or outside the picture.
 

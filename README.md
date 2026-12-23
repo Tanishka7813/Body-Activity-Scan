@@ -19,6 +19,18 @@ Close the black window to stop the app.
 ## Reading the angles
 
 A straight joint is 0 and the number grows as it bends. For the ankle, plus is toes up and minus is toes down.
+
+Some angles also have a direction. Left and right are always your own.
+
+| Shown | 0 | Plus | Minus |
+| --- | --- | --- | --- |
+| Shoulder, direction | arm out to the side | 90 is forward, more is across the body | -90 is backward |
+| Hip | standing straight | leg forward | leg backward |
+| Hip, outwards | leg straight down | away from the other leg | towards the other leg |
+| Lean forward | upright | forward | backward |
+| Lean left | upright | to your left | to your right |
+
+An arm that hangs down, or points straight up, has no direction, so it shows `--`.
 `--` means the joint is hidden. Faint bones are the model's guess at hidden parts.
 Faint fingers mean the hand is not found, so they keep their last shape: turn the palm or the back of the hand to the camera, in good light.
 
@@ -39,6 +51,20 @@ The table shows the average error in degrees.
 
 - Facing the camera, a half squat of 55 degrees read about 21. The model barely sees bending towards the camera.
 - A straight elbow read about 28.
+- Directions were checked the same day with the drawn figure, in 14 arm poses and 12 others. Average error in degrees:
+
+  | Angle | Facing the camera | Turned 45 degrees | Side-on |
+  | --- | --- | --- | --- |
+  | Shoulder, direction, both arms alike | 12 | 17 | 13 |
+  | Shoulder, direction, arms doing different things | 16 | 55 | 23 |
+  | Hip, forward or backward | 15 | 7 | 3 |
+  | Hip, outwards | 2 | 6 | 5 |
+  | Lean forward | 14 | 5 | 1 |
+  | Lean left | 1 | 5 | 7 |
+
+  Do not trust the arm direction when you stand at an angle with one arm forward and the other back: it can be completely wrong.
+  Face the camera for sideways movement and turn side-on for forward movement. Facing the camera, the figure read about
+  16 degrees of forward lean while standing straight. A leg 37 degrees out read 28 facing the camera and 21 when turned 45 degrees.
 - Fingers move but have no numbers. With a computer-drawn hand each finger joint was off by about 16 degrees on average.
   The hand model bends the knuckles of a fist only half-way, so the app closes them when a finger is clearly clenched.
   A claw, with straight knuckles and bent fingers, therefore looks like a fist.

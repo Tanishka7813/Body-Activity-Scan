@@ -38,13 +38,13 @@
 </main>
 
 <table>
-  <caption>Joint angles in degrees. A straight joint is 0. “--” means the joint is hidden.</caption>
+  <caption>Joint angles in degrees. A straight joint is 0. “--” means the joint is hidden, or the arm hangs down and has no direction. Arm direction: 0 is out to the side, 90 forward, -90 backward. For hip, ankle and lean, minus is the other way: leg back or inwards, toes down, leaning back or to the right.</caption>
   <thead>
-    <tr><td></td><th scope="col">Shoulder</th><th scope="col">Elbow</th><th scope="col">Hip</th><th scope="col">Knee</th><th scope="col">Ankle</th><th scope="col">Trunk lean</th></tr>
+    <tr><td></td><th scope="col">Shoulder</th><th scope="col">Elbow</th><th scope="col">Hip</th><th scope="col">Knee</th><th scope="col">Ankle</th><th scope="col">Lean forward</th><th scope="col">Lean left</th></tr>
   </thead>
   <tbody>
-    <tr class="left"><th scope="row">Left</th><td data-angle="left.shoulder">--</td><td data-angle="left.elbow">--</td><td data-angle="left.hip">--</td><td data-angle="left.knee">--</td><td data-angle="left.ankle">--</td><td rowspan="2" data-angle="trunk">--</td></tr>
-    <tr class="right"><th scope="row">Right</th><td data-angle="right.shoulder">--</td><td data-angle="right.elbow">--</td><td data-angle="right.hip">--</td><td data-angle="right.knee">--</td><td data-angle="right.ankle">--</td></tr>
+    <tr class="left"><th scope="row">Left</th><td><span data-angle="left.shoulder">--</span><small>direction <span data-angle="left.shoulderWay">--</span></small></td><td data-angle="left.elbow">--</td><td><span data-angle="left.hip">--</span><small>outwards <span data-angle="left.hipOut">--</span></small></td><td data-angle="left.knee">--</td><td data-angle="left.ankle">--</td><td rowspan="2" data-angle="trunkForward">--</td><td rowspan="2" data-angle="trunkLeft">--</td></tr>
+    <tr class="right"><th scope="row">Right</th><td><span data-angle="right.shoulder">--</span><small>direction <span data-angle="right.shoulderWay">--</span></small></td><td data-angle="right.elbow">--</td><td><span data-angle="right.hip">--</span><small>outwards <span data-angle="right.hipOut">--</span></small></td><td data-angle="right.knee">--</td><td data-angle="right.ankle">--</td></tr>
   </tbody>
 </table>
 </body>

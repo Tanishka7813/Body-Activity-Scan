@@ -32,23 +32,50 @@ function between(a, b, c, d) {
   return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
 }
 
+// The direction a->b split into how much of it points to the body's left, up and forward; together they have length 1.
+// low->high is the body's up and right->left its left side. Null if a point is hidden or a direction has no length.
+function inBody(a, b, low, high, right, left) {
+  if (![a, b, low, high, right, left].every((q) => q.seen)) return null;
+  const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const unit = (v) => {
+    const size = Math.hypot(...v);
+    return v.map((c) => c / (size > 1e-9 ? size : NaN));
+  };
+  const to = (q, r) => [r.x - q.x, r.y - q.y, r.z - q.z];
+  const along = unit(to(a, b)), up = unit(to(low, high)), across = to(right, left), rise = dot(across, up);
+  const side = unit(across.map((c, i) => c - rise * up[i]));
+  const front = [side[1] * up[2] - side[2] * up[1], side[2] * up[0] - side[0] * up[2], side[0] * up[1] - side[1] * up[0]];
+  const parts = { left: dot(along, side), up: dot(along, up), forward: dot(along, front) };
+  return Number.isNaN(parts.left + parts.up + parts.forward) ? null : parts;
+}
+const DEGREES = 180 / Math.PI;
+// Degrees from x towards y. Null within 20 degrees of the axis it turns about, where the direction is mostly noise.
+const turn = (y, x) => (Math.hypot(y, x) < Math.sin(20 / DEGREES) ? null : Math.atan2(y, x) * DEGREES);
+// Degrees that a direction split by inBody leans to the body's left.
+const sideways = (d) => Math.atan2(d.left, Math.hypot(d.up, d.forward)) * DEGREES;
+
 // Straight is 0 and bending counts up. Expects the output of withCentres.
-export function jointAngles(p) {
+// Hip and trunk are split in the ISB standard's order: bending forward first, then sideways. The hip is measured from the trunk.
+// shortcut: `up` is the camera's up unless given, so a tilted laptop lid shifts trunk lean; measure it if lean matters
+export function jointAngles(p, up = { x: 0, y: -1, z: 0 }) {
   const side = (s) => {
     const [shoulder, elbow, wrist, hip, knee, ankle, heel, toe] =
       [11, 13, 15, 23, 25, 27, 29, 31].map((i) => p[i + s]);
-    const foot = between(ankle, knee, heel, toe);
+    const foot = between(ankle, knee, heel, toe), out = s ? -1 : 1;
+    const arm = inBody(shoulder, elbow, p[HIPS], p[NECK], p[12], p[11]);
+    const thigh = inBody(hip, knee, p[HIPS], p[NECK], p[24], p[23]);
     return {
       shoulder: between(p[NECK], p[HIPS], shoulder, elbow),
+      shoulderWay: arm && turn(arm.forward, out * arm.left), // 0 is out to the side, 90 forward, -90 backward
       elbow: between(shoulder, elbow, elbow, wrist),
-      hip: between(p[NECK], p[HIPS], hip, knee),
+      hip: thigh && turn(thigh.forward, -thigh.up), // plus is forward, minus is backward
+      hipOut: thigh && out * sideways(thigh), // plus is away from the other leg
       knee: between(hip, knee, knee, ankle),
       ankle: foot === null ? null : 90 - foot, // plus is toes up, minus is toes down
     };
   };
-  // shortcut: "up" is the camera's up, so a tilted laptop lid shifts trunk lean; level it if lean matters
-  const floor = { x: 0, y: 0, z: 0, seen: true }, up = { x: 0, y: -1, z: 0, seen: true };
-  return { left: side(0), right: side(1), trunk: between(p[HIPS], p[NECK], floor, up) };
+  const lean = inBody(p[HIPS], p[NECK], { x: 0, y: 0, z: 0, seen: true }, { ...up, seen: true }, p[24], p[23]);
+  return { left: side(0), right: side(1), trunkForward: lean && turn(lean.forward, lean.up), trunkLeft: lean && sideways(lean) };
 }
 
 // 1 euro filter (Casiez et al., 2012): smooths hard when slow, lightly when fast.

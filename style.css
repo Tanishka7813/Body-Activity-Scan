@@ -72,6 +72,7 @@ tbody tr + tr { border-top: 1px solid var(--line); }
 tbody th { font-size: 1.25rem; }
 /* Large enough to read from a few steps away. */
 tbody td { font-size: clamp(1.5rem, 4vw, 3.75rem); line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; }
+tbody small { display: block; font-size: clamp(0.75rem, 1.3vw, 1.125rem); }
 tr.left th, tr.left td:not([rowspan]) { color: var(--left); }
 tr.right th, tr.right td { color: var(--right); }
 td[rowspan] { border-left: 1px solid var(--line); }
@@ -79,6 +80,7 @@ td[rowspan] { border-left: 1px solid var(--line); }
 @media (max-width: 700px) {
   body { height: auto; padding: 10px; }
   main { grid-template-columns: 1fr; grid-auto-rows: 60vw; }
+  table { table-layout: auto; }
   th, td { padding: 4px 2px; font-size: 0.75rem; }
   tbody th { font-size: 0.875rem; }
 }
