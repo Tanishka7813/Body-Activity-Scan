@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "body-tracker",
+      "runtimeExecutable": "py",
+      "runtimeArgs": ["-3", "serve.py", "--no-open"],
+      "port": 8765
+    }
+  ]
+}

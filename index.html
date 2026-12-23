@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Body tracker</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./node_modules/three/build/three.module.js",
+    "three/addons/": "./node_modules/three/examples/jsm/",
+    "@mediapipe/tasks-vision": "./node_modules/@mediapipe/tasks-vision/vision_bundle.mjs"
+  }
+}
+</script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Body tracker</h1>
+  <p id="status" role="status">Loading the body model…</p>
+  <button id="webcam" class="primary" disabled>Start webcam</button>
+  <button id="open" disabled>Open a video</button>
+  <input id="file" type="file" accept="video/*" hidden>
+</header>
+
+<main>
+  <section id="picture" aria-label="Camera picture">
+    <video id="video" playsinline muted></video>
+    <p class="hint" id="hint">Start the webcam, then stand 2 to 3 metres back so your whole body is in view. Turn side-on for the truest knee, hip and elbow angles.</p>
+  </section>
+  <section id="scene" aria-label="3D skeleton. Drag to turn it, scroll to zoom.">
+    <p class="hint" id="waiting">The 3D skeleton appears here as soon as the camera sees you.</p>
+    <button id="front">Front view</button>
+  </section>
+</main>
+
+<table>
+  <caption>Joint angles in degrees. A straight joint is 0. “--” means the joint is hidden.</caption>
+  <thead>
+    <tr><td></td><th scope="col">Shoulder</th><th scope="col">Elbow</th><th scope="col">Hip</th><th scope="col">Knee</th><th scope="col">Ankle</th><th scope="col">Trunk lean</th></tr>
+  </thead>
+  <tbody>
+    <tr class="left"><th scope="row">Left</th><td data-angle="left.shoulder">--</td><td data-angle="left.elbow">--</td><td data-angle="left.hip">--</td><td data-angle="left.knee">--</td><td data-angle="left.ankle">--</td><td rowspan="2" data-angle="trunk">--</td></tr>
+    <tr class="right"><th scope="row">Right</th><td data-angle="right.shoulder">--</td><td data-angle="right.elbow">--</td><td data-angle="right.hip">--</td><td data-angle="right.knee">--</td><td data-angle="right.ankle">--</td></tr>
+  </tbody>
+</table>
+</body>
+</html>

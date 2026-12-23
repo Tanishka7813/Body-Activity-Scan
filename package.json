@@ -1,0 +1,12 @@
+{
+  "name": "body-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.5.0",
+    "three": "0.188.0"
+  }
+}
