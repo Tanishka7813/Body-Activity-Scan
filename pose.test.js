@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BONES, FixedBones, HIPS, Smoother, handSquare, jointAngles, placeInRoom, withCentres } from "./pose.js";
+import { BONES, FixedBones, HIPS, Smoother, handSquare, jointAngles, placeInRoom, trustIn, turnedAway, withCentres, settle } from "./pose.js";
 
 const near = (actual, expected, tolerance = 0.5) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not within ${tolerance} of ${expected}`);
@@ -272,4 +272,76 @@ test("with only 12 pictures a second it makes up for the smoothing but does not 
   for (let i = 0; i <= 24; i++) s.step([i / 12], i / 12); // 1 m/s
   near(s.at(2)[0], 2, 0.01);
   near(s.at(2.08)[0], 2, 0.01);
+});
+
+test("a point the camera cannot see hardly shakes, and is not moved on", () => {
+  let seed = 1;
+  const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.1;
+  const s = new Smoother(1, 5);
+  let raw = 0, drawn = 0, lastRaw = 0, last = 0;
+  for (let i = 0; i < 300; i++) {
+    const value = noise();
+    s.step([value], i / 30, [0]);
+    const [now] = s.at(i / 30 + 0.05);
+    if (i > 30) { raw += Math.abs(value - lastRaw); drawn += Math.abs(now - last); }
+    [lastRaw, last] = [value, now];
+  }
+  assert.ok(drawn < raw * 0.05, `shake only fell to ${(100 * drawn) / raw}%`);
+});
+
+test("a body knows whether it faces the camera, stands side-on or shows its back", () => {
+  near(turnedAway(standing()), -1, 0.001);
+  near(turnedAway(turned(standing(), 90)), 0, 0.001);
+  near(turnedAway(turned(standing(), 180)), 1, 0.001);
+});
+
+test("from behind, a foot that the model draws too short still reads flat", () => {
+  const [w, h, f] = [1280, 720, 0.8 * 1280];
+  const real = turned(standing(), 180).map((p, i) => (i >= 31 ? { ...p, z: p.z - 0.05 } : p)); // 15 cm feet
+  const hips = { x: 0, y: 0, z: 3 };
+  const image = real.map((p) => ({ x: 0.5 + (f * p.x) / (p.z + hips.z) / w, y: 0.5 + (f * p.y) / (p.z + hips.z) / h }));
+  const world = real.map((p, i) => (i >= 31 ? { ...p, z: p.z - 0.12 } : p));
+  near(angles(placeInRoom(world, image, w, h).points).left.ankle, 0, 6);
+});
+
+test("trust is full for a seen point, partial for a covered one and none outside the picture", () => {
+  const at = (x, visibility) => ({ x, y: 0.5, visibility });
+  assert.deepEqual(trustIn([at(0.5, 0.9), at(0.5, 0.25), at(1.1, 0.9)]), [1, 0.5, 0]);
+});
+
+test("the skeleton shows a step or a jump and then comes back to the middle", () => {
+  for (const rate of [12, 30]) {
+    const start = { n: 0, x: 0, y: 0 };
+    const run = (from, to, x, y) => { for (let i = from * rate; i < to * rate; i++) settle(start, { x, y }, i / rate); };
+    run(0, 5, 0.4, 0);
+    assert.ok(Math.abs(start.x - 0.4) < 1e-9);
+    run(5, 5.25, 1.4, 0);
+    assert.ok(1.4 - start.x > 0.8, "the step shows");
+    run(5.25, 13, 1.4, 0);
+    assert.ok(1.4 - start.x < 0.03, "and is back in the middle");
+    run(13, 13.5, 1.4, 0.2);
+    assert.ok(start.y < 0.06, "a jump hardly moves the floor");
+  }
+});
+
+test("a squat or a raised knee seen from the front or back bends the legs although the model draws them flat", () => {
+  const [w, h, f] = [1280, 720, 0.8 * 1280];
+  const lengths = new FixedBones();
+  lengths.apply(withCentres(standing()));
+  for (const back of [1, -1]) for (const bend of [0, 60, 90]) {
+    const turned = (p) => p.map((q) => ({ ...q, x: back * q.x, z: back * q.z }));
+    const real = standing(), flat = standing();
+    const sin = Math.sin((bend * Math.PI) / 180), cos = Math.cos((bend * Math.PI) / 180);
+    for (const s of [0, 1]) {
+      const knee = { ...real[25 + s], y: 0.42 * cos, z: -0.42 * sin }; // thigh forward, shin straight down
+      real[25 + s] = knee;
+      for (const [i, down, ahead] of [[27, 0.4, 0], [29, 0.45, 0.05], [31, 0.45, -0.15]])
+        real[i + s] = { ...real[i + s], y: knee.y + down, z: knee.z + ahead };
+      for (const i of [25, 27, 29, 31]) flat[i + s] = { ...real[i + s], z: real[i + s].z * 0.2 };
+    }
+    const image = turned(real).map((p) => ({ x: 0.5 + (f * p.x) / (p.z + 3) / w, y: 0.5 + (f * p.y) / (p.z + 3) / h }));
+    const got = angles(placeInRoom(turned(flat), image, w, h, lengths.lengths).points.slice(0, 33));
+    near(got.left.knee, bend, 8);
+    near(got.right.hip, bend, 8);
+  }
 });

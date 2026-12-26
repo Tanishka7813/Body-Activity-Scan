@@ -6,6 +6,7 @@
 <title>Body tracker</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="face.css">
 <script type="importmap">
 {
   "imports": {
@@ -16,6 +17,7 @@
 }
 </script>
 <script type="module" src="app.js"></script>
+<script type="module" src="face.js"></script>
 </head>
 <body>
 <header>
@@ -33,18 +35,19 @@
   </section>
   <section id="scene" aria-label="3D skeleton. Drag to turn it, scroll to zoom.">
     <p class="hint" id="waiting">The 3D skeleton appears here as soon as the camera sees you.</p>
-    <button id="front">Front view</button>
   </section>
 </main>
 
 <table>
-  <caption>Joint angles in degrees. A straight joint is 0. “--” means the joint is hidden, or the arm hangs down and has no direction. Arm direction: 0 is out to the side, 90 forward, -90 backward. For hip, ankle and lean, minus is the other way: leg back or inwards, toes down, leaning back or to the right.</caption>
+  <caption>Degrees; a straight joint is 0. “--” hidden or not measured, “~” estimate. Arm direction: 0 side, 90 forward, -90 back. Minus: leg back or inwards, toes down, leaning back or right. Symmetry: furthest bend of each side, 100% is equal. Range of motion: smallest to largest angle. Not medical results.</caption>
   <thead>
-    <tr><td></td><th scope="col">Shoulder</th><th scope="col">Elbow</th><th scope="col">Hip</th><th scope="col">Knee</th><th scope="col">Ankle</th><th scope="col">Lean forward</th><th scope="col">Lean left</th></tr>
+    <tr><td></td><th scope="col">Shoulder</th><th scope="col">Elbow</th><th scope="col">Hip</th><th scope="col">Knee</th><th scope="col">Ankle</th><th scope="col">Lean forward</th><th scope="col">Lean left</th><th scope="col">Take-off velocity (m/s)</th><th scope="col">RSI (m/s)</th></tr>
   </thead>
   <tbody>
-    <tr class="left"><th scope="row">Left</th><td><span data-angle="left.shoulder">--</span><small>direction <span data-angle="left.shoulderWay">--</span></small></td><td data-angle="left.elbow">--</td><td><span data-angle="left.hip">--</span><small>outwards <span data-angle="left.hipOut">--</span></small></td><td data-angle="left.knee">--</td><td data-angle="left.ankle">--</td><td rowspan="2" data-angle="trunkForward">--</td><td rowspan="2" data-angle="trunkLeft">--</td></tr>
+    <tr class="left"><th scope="row">Left</th><td><span data-angle="left.shoulder">--</span><small>direction <span data-angle="left.shoulderWay">--</span></small></td><td data-angle="left.elbow">--</td><td><span data-angle="left.hip">--</span><small>outwards <span data-angle="left.hipOut">--</span></small></td><td data-angle="left.knee">--</td><td data-angle="left.ankle">--</td><td rowspan="4" data-angle="trunkForward">--</td><td rowspan="4" data-angle="trunkLeft">--</td><td rowspan="3"><span id="takeoff">--</span><small id="height">jump to measure</small></td><td rowspan="3"><span id="rsi">--</span><small id="rsi-kind">jump to measure</small></td></tr>
     <tr class="right"><th scope="row">Right</th><td><span data-angle="right.shoulder">--</span><small>direction <span data-angle="right.shoulderWay">--</span></small></td><td data-angle="right.elbow">--</td><td><span data-angle="right.hip">--</span><small>outwards <span data-angle="right.hipOut">--</span></small></td><td data-angle="right.knee">--</td><td data-angle="right.ankle">--</td></tr>
+    <tr class="symmetry"><th scope="row">Symmetry</th><td data-symmetry="shoulder"><span>--</span><small>L --  R --</small></td><td data-symmetry="elbow"><span>--</span><small>L --  R --</small></td><td data-symmetry="hip"><span>--</span><small>L --  R --</small></td><td data-symmetry="knee"><span>--</span><small>L --  R --</small></td><td></td></tr>
+    <tr class="range"><th scope="row">Range of motion</th><td><small>L <span data-range="left.shoulder">--</span></small><small>R <span data-range="right.shoulder">--</span></small></td><td><small>L <span data-range="left.elbow">--</span></small><small>R <span data-range="right.elbow">--</span></small></td><td><small>L <span data-range="left.hip">--</span></small><small>R <span data-range="right.hip">--</span></small></td><td><small>L <span data-range="left.knee">--</span></small><small>R <span data-range="right.knee">--</span></small></td><td><small>L <span data-range="left.ankle">--</span></small><small>R <span data-range="right.ankle">--</span></small></td><td colspan="2"><select id="jump" aria-label="Jump to show" disabled><option>No jumps yet</option></select></td></tr>
   </tbody>
 </table>
 </body>

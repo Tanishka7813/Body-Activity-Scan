@@ -78,6 +78,8 @@ export function jointAngles(p, up = { x: 0, y: -1, z: 0 }) {
   return { left: side(0), right: side(1), trunkForward: lean && turn(lean.forward, lean.up), trunkLeft: lean && sideways(lean) };
 }
 
+const GUESS_CUTOFF = 0.15; // Hz, for points the camera cannot see
+
 // 1 euro filter (Casiez et al., 2012): smooths hard when slow, lightly when fast.
 // `at` also makes up for delay: it moves each value on by its speed, to where the body is by now. With few pictures a second
 // the speed is out of date and guessing ahead does harm (seen in a real recording), so then it only undoes the smoothing.
@@ -87,9 +89,11 @@ export class Smoother {
     this.beta = beta; // higher is less lag in fast moves
     this.steady = steady; // m/s; slower than this is mostly noise and is not moved on. Infinity never moves on
   }
-  step(values, t) {
+  // `trust` (0..1 for each value) says how well the camera sees it. A guess is smoothed hard and never moved on, so it cannot shake.
+  step(values, t, trust = values.map(() => 1)) {
     const dt = t - this.t;
     this.t = t;
+    this.trust = trust;
     const raw = this.raw;
     this.raw = [...values];
     if (!(dt > 0 && dt < 0.5)) {
@@ -102,7 +106,7 @@ export class Smoother {
     const weight = (cutoff) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
     this.last = values.map((value, i) => {
       this.speed[i] += weight(5) * ((value - raw[i]) / dt - this.speed[i]);
-      const share = weight(this.minCutoff + this.beta * Math.abs(this.speed[i]));
+      const share = weight(GUESS_CUTOFF + trust[i] * (this.minCutoff - GUESS_CUTOFF + this.beta * Math.abs(this.speed[i])));
       this.behind[i] = (dt * (1 - share)) / share; // seconds that smoothing holds back a steady move
       return this.last[i] + share * (value - this.last[i]);
     });
@@ -113,7 +117,7 @@ export class Smoother {
     const since = Math.min(reach, Math.max(0, t - this.t));
     return this.last.map((value, i) => {
       const v = this.speed[i], trust = v ? v ** 2 / (v ** 2 + this.steady ** 2) : 0;
-      return value + trust * v * (this.behind[i] + since);
+      return value + this.trust[i] * trust * v * (this.behind[i] + since);
     });
   }
 }
@@ -141,14 +145,77 @@ export class FixedBones {
   }
 }
 
+// Moves the resting spot slowly after the body, so that the skeleton shows a step or a jump and then comes back to the middle.
+// At first it is the plain average, afterwards it closes most of a gap in 2 seconds.
+export function settle(start, now, t) {
+  start.n += 1;
+  const share = Math.max(1 / start.n, 1 - Math.exp(-Math.max(0, t - (start.t ?? t)) / 2));
+  start.t = t;
+  for (const key of Object.keys(now)) start[key] += (now[key] - start[key]) * share;
+}
+
+// How well the camera sees each point, 0..1: 1 is seen, 0 is outside the picture or fully covered.
+export const trustIn = (image) =>
+  image.map((p) => (p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1 ? Math.min(1, p.visibility / 0.5) : 0));
+
+// How far the body is turned away from the camera: -1 faces it, 0 is side-on, 1 is the back.
+export function turnedAway(p) {
+  const x = p[12].x - p[11].x + p[24].x - p[23].x, z = p[12].z - p[11].z + p[24].z - p[23].z;
+  return x / (Math.hypot(x, z) || 1);
+}
+
+const FOOT = 0.15; // metres from heel to toe on an average-size body
+
+// Seen from behind, the model draws the foot far too short, which read as 50 degrees of toes up on a standing figure.
+// So there the toe is moved along its line of sight until the foot has its length. `room` is in metres from the camera.
+function stretchFeet(room) {
+  const share = Math.min(1, Math.max(0, (turnedAway(room) - 0.3) / 0.4));
+  if (!share) return;
+  for (const s of [0, 1]) {
+    const heel = room[29 + s], toe = room[31 + s], x = toe.x / toe.z, y = toe.y / toe.z, size = x * x + y * y + 1;
+    const near = (heel.x * x + heel.y * y + heel.z) / size; // where the line of sight passes closest to the heel
+    const gap = Math.hypot(heel.x - x * near, heel.y - y * near, heel.z - near);
+    const z = near + Math.sqrt(Math.max(0, FOOT ** 2 - gap ** 2) / size);
+    const at = toe.z + share * Math.max(0, z - toe.z);
+    room[31 + s] = { ...toe, x: x * at, y: y * at, z: at };
+  }
+}
+
+// Facing the camera or away from it, the model draws a squat or a raised knee far too flat, and the fixed bone lengths
+// then keep the legs straight. The picture still shows the bone shorter than it is, so its end is moved along its line of
+// sight until the bone has its length again: the knee to the front, the ankle behind the knee.
+// shortcut: a straight leg kicked at the camera would bend the wrong way; a depth camera or a second view would tell
+function bendLegs(room, lengths) {
+  const way = turnedAway(room), share = Math.min(1, Math.max(0, (Math.abs(way) - 0.7) / 0.2));
+  if (!share) return;
+  for (const s of [0, 1]) {
+    for (const [from, chain, ahead] of [[23, [25, 27, 29, 31], 1], [25, [27, 29, 31], -1]]) {
+      const parent = room[from + s], child = room[chain[0] + s];
+      const length = lengths[BONES.findIndex(([a, b]) => a === from + s && b === chain[0] + s)];
+      if (!length || !parent.seen || !child.seen) continue;
+      const x = child.x / child.z, y = child.y / child.z, size = x * x + y * y + 1;
+      const near = (parent.x * x + parent.y * y + parent.z) / size; // where the line of sight passes closest to the parent
+      const gap = Math.hypot(parent.x - x * near, parent.y - y * near, parent.z - near); // the length the picture shows
+      const fold = share * Math.min(1, Math.max(0, (0.92 - gap / length) / 0.1)); // nearly full length is mostly noise
+      if (!fold) continue;
+      const z = near + Math.sign(way) * ahead * Math.sqrt(Math.max(0, length ** 2 - gap ** 2) / size);
+      const shift = fold * (z - child.z);
+      for (const i of chain) {
+        const q = room[i + s], grow = (q.z + shift) / q.z; // each point stays where the picture has it
+        room[i + s] = { ...q, x: q.x * grow, y: q.y * grow, z: q.z + shift };
+      }
+    }
+  }
+}
+
 // shortcut: assumes a typical lens (about 64 degrees wide); calibrate the camera if distances must be right
 const lens = (width, height) => 0.8 * Math.max(width, height);
 
-// Places the body in the room, in metres from the camera. Null if too little is visible.
+// Places the body in the room, in metres from the camera. Null if too little is visible. `metre` is metres per pixel at the body.
 // The picture decides sideways and up-down position, and the 3D points only depth: against a figure with known
 // angles this beat the 3D points alone for every joint and viewing direction.
-// `world` points carry `seen`; `image` points are 0..1 across the picture.
-export function placeInRoom(world, image, width, height) {
+// `world` points carry `seen`; `image` points are 0..1 across the picture. `lengths` are FixedBones' lengths, once known.
+export function placeInRoom(world, image, width, height, lengths = []) {
   const f = lens(width, height);
   const pixels = image.map((p) => ({ x: (p.x - 0.5) * width, y: (p.y - 0.5) * height }));
   // Least squares for the distance that best lines the 3D points up with the picture.
@@ -167,8 +234,10 @@ export function placeInRoom(world, image, width, height) {
     const z = distance + p.z;
     return { x: (pixels[i].x * z) / f, y: (pixels[i].y * z) / f, z, seen: p.seen };
   });
+  stretchFeet(room);
+  bendLegs(room, lengths);
   const hips = { x: (room[23].x + room[24].x) / 2, y: (room[23].y + room[24].y) / 2, z: (room[23].z + room[24].z) / 2 };
-  return { hips, points: room.map((p) => ({ ...p, x: p.x - hips.x, y: p.y - hips.y, z: p.z - hips.z })) };
+  return { hips, metre: distance / f, points: room.map((p) => ({ ...p, x: p.x - hips.x, y: p.y - hips.y, z: p.z - hips.z })) };
 }
 
 // The square of the picture that holds one hand, in pixels. `placed` is from placeInRoom; `s` is 0 for left, 1 for right.

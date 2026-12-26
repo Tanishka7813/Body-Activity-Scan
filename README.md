@@ -1,6 +1,7 @@
 # Body tracker
 
 An anatomical 3D skeleton copies your movement live from the webcam, fingers included, and shows your joint angles.
+A 3D face beside it copies your expressions and shows their numbers.
 
 ## Use
 
@@ -31,10 +32,38 @@ Some angles also have a direction. Left and right are always your own.
 | Lean left | upright | to your left | to your right |
 
 An arm that hangs down, or points straight up, has no direction, so it shows `--`.
+`~` marks an estimate: side-on, the camera cannot see the far side of your body, so the model guesses it.
 `--` means the joint is hidden. Faint bones are the model's guess at hidden parts.
 Faint fingers mean the hand is not found, so they keep their last shape: turn the palm or the back of the hand to the camera, in good light.
 
 The bones run exactly from one tracked joint to the next, so the skeleton always bends by the angles shown.
+
+### Jumps and symmetry
+
+| Shown | What it is |
+| --- | --- |
+| Take-off velocity | Upward speed when your feet leave the floor, worked out from the time in the air |
+| RSI | Jump height divided by time. For a rebound jump that is the time on the floor before it. From standing it is the time from the start of the dip to take-off (often called modified RSI) |
+| Jump list | Under take-off velocity and RSI: choose Jump 1, Jump 2 and so on to see that jump's values. A new jump is shown at once |
+| Range of motion | The smallest and largest angle of each joint, left (L) and right (R). An angle counts once it lasted 5 pictures |
+| Rehab symmetry | The furthest bend of the weaker side as a percentage of the stronger side, since tracking began. It needs at least 30 degrees on both sides |
+
+Stand still for a second before a jump, with your feet in view. Hops under about 7 cm are ignored.
+For symmetry, do the same movement with both sides, each from the same view: for example left side to the camera, then right side.
+Estimates marked `~` do not count towards symmetry or range of motion. Stop and start the webcam to begin again.
+The jump list and range of motion stay after you stop or step out of view. Starting the webcam, opening a video or reloading the page clears them.
+If someone else steps in, start again, or their movements are added to yours.
+
+## The face panel
+
+The 3D face copies your blinks, gaze, eyebrows, lips, jaw, tongue and head. Drag it to see it from another side.
+
+- Left and right are your own. Eyebrows, eyes and jaw are measured from your relaxed face, so look at the camera with a calm face first.
+- Turned far away or from behind, the face cannot be seen. The head then follows the body model and its angles get a `~`.
+- The skin and hair colours are fixed. Long hair beside the jaw gives the female face, otherwise it is the male one. Tied-back hair,
+  or long hair tight against the face, counts as short.
+- The tongue shows only when it points straight down. Millimetres are approximate.
+- Checked only with drawn faces, not measured against a real person.
 
 ## How accurate it is
 
@@ -65,6 +94,13 @@ The table shows the average error in degrees.
   Do not trust the arm direction when you stand at an angle with one arm forward and the other back: it can be completely wrong.
   Face the camera for sideways movement and turn side-on for forward movement. Facing the camera, the figure read about
   16 degrees of forward lean while standing straight. A leg 37 degrees out read 28 facing the camera and 21 when turned 45 degrees.
+- Side-on, the far side was estimated about as well as the near side while standing still. In a squat its knee was 9 degrees off, the near one 4.
+- Since 2026-12-24 the app also uses how short a leg looks in the picture, so squats and raised knees facing the camera or from behind
+  bend the skeleton. This is checked only by `npm test`, so the squat figures for those two views here are older.
+- From behind, a standing ankle now reads within about 15 degrees (it was 50 or more). Facing the camera or from behind, a squat still
+  reads far too shallow: the hip was 33 degrees off from the front and 44 from behind. One camera cannot see that depth. Turn side-on for it.
+- Jumps of a drawn figure from the front, side, back and 45 degrees: take-off velocity read 4 to 10% too high at 30 pictures a second and
+  up to 18% at 15. RSI read 13 to 41% too high. Compare your own jumps with each other, not with values from a force plate.
 - Fingers move but have no numbers. With a computer-drawn hand each finger joint was off by about 16 degrees on average.
   The hand model bends the knuckles of a fist only half-way, so the app closes them when a finger is clearly clenched.
   A claw, with straight knuckles and bent fingers, therefore looks like a fist.
@@ -86,11 +122,12 @@ Needs Python 3 and Node.js. In this folder:
 npm install --ignore-scripts
 curl -L --create-dirs -o models/pose_landmarker_full.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
 curl -L -o models/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+curl -L -o models/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
 curl -L -o models/skeleton.glb https://raw.githubusercontent.com/organui/skeleton-3d/120fc17278559057b37aff516eee89d263b604c6/public/models/skeleton.glb
 curl -L -o models/manifest.json https://raw.githubusercontent.com/organui/skeleton-3d/120fc17278559057b37aff516eee89d263b604c6/public/models/manifest.json
 ```
 
-`npm test` checks the angle maths and that the bones follow it. The design is in `docs/design.md`.
+`npm test` checks the angle, jump, symmetry and face maths and that the bones follow it. The design is in `docs/design.md`.
 
 ## Skeleton model: credit and licence
 

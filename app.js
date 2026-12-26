@@ -1,7 +1,8 @@
 import { FilesetResolver, HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { FixedBones, Smoother, handSquare, jointAngles, placeInRoom, withCentres } from "./pose.js";
+import { JumpMeter, Range, Symmetry } from "./moves.js";
+import { FixedBones, Smoother, handSquare, jointAngles, placeInRoom, settle, trustIn, turnedAway, withCentres } from "./pose.js";
 import { loadSkeleton } from "./skeleton.js";
 
 const $ = (id) => document.getElementById(id);
@@ -13,9 +14,27 @@ const frameTimes = [];
 const START_HINT = $("hint").textContent;
 let pace = null; // how fast the webcam really sends pictures; see watchPace
 
+// Kept while the person is out of view and after a stop, so the results can be read at the laptop. A new start clears it.
+let record = { jumps: [], range: new Range() };
+function newRecord() {
+  record = { jumps: [], range: new Range() };
+  $("jump").replaceChildren(new Option("No jumps yet"));
+  $("jump").disabled = true;
+  showMoves();
+}
+
+function recordJump(jump) {
+  if (!record.jumps.length) $("jump").replaceChildren();
+  record.jumps.push(jump);
+  $("jump").add(new Option(`Jump ${record.jumps.length}`, record.jumps.length - 1, true, true)); // the newest is shown
+  $("jump").disabled = false;
+}
+
 function newBody() {
   return {
     seen: null, // which of the 33 points are visible
+    guessed: null, // the visible points and the far side's, where the model guesses well
+    trust: null, // how well each is visible, 0..1
     // Depth is the noisiest direction, so it is smoothed on its own and never moved on.
     points: new Smoother(1, 5),
     pointDepths: new Smoother(1, 5, Infinity),
@@ -24,6 +43,9 @@ function newBody() {
     bones: new FixedBones(),
     hands: [0, 1].map(() => ({ smoother: new Smoother(1, 5, 0.3), seenAt: null })),
     lastHand: 1,
+    jumps: new JumpMeter(),
+    symmetry: new Symmetry(),
+    metre: null, // metres per pixel at the body, averaged so that a jump does not change it
     start: { n: 0, x: 0, y: 0, z: 0, foot: 0 },
     seenAt: null,
   };
@@ -71,7 +93,6 @@ function frontView() {
   controls.target.set(0, 0.95, 0);
 }
 frontView();
-$("front").onclick = frontView;
 
 const tags = Object.entries(JOINTS).flatMap(([name, i]) =>
   ["left", "right"].map((side, s) => {
@@ -119,16 +140,55 @@ renderer.setAnimationLoop(() => {
 // ---------- Numbers ----------
 
 const cells = [...document.querySelectorAll("[data-angle]")];
-function showAngles(angles) {
-  const text = (value) => (value == null ? "--" : `${Math.round(value) || 0}°`); // `|| 0` avoids "-0"
+// `guessed` also has the angles of joints on the far side of the body, which the camera cannot see. They get a "~".
+function showAngles(angles, guessed) {
+  const text = (value, guess) =>
+    value != null ? `${Math.round(value) || 0}°` : guess != null ? `~${Math.round(guess) || 0}°` : "--"; // `|| 0` avoids "-0"
+  const pick = (from, keys) => keys.reduce((value, key) => value?.[key], from);
   for (const cell of cells) {
-    cell.textContent = text(cell.dataset.angle.split(".").reduce((value, key) => value?.[key], angles));
+    const keys = cell.dataset.angle.split(".");
+    cell.textContent = text(pick(angles, keys), pick(guessed, keys));
   }
   for (const tag of tags) {
-    const value = angles?.[tag.side][tag.name];
-    tag.el.hidden = value == null;
-    tag.el.textContent = text(value);
+    const value = angles?.[tag.side][tag.name], guess = guessed?.[tag.side][tag.name];
+    tag.el.hidden = value == null && guess == null;
+    tag.el.textContent = text(value, guess);
   }
+}
+
+const sides = [...document.querySelectorAll("[data-symmetry]")];
+const ranges = [...document.querySelectorAll("[data-range]")];
+$("jump").onchange = showMoves;
+function showMoves() {
+  const jump = record.jumps[$("jump").value], degrees = (value) => (value == null ? "--" : `${Math.round(value)}°`);
+  $("rsi").textContent = jump?.rsi == null ? "--" : jump.rsi.toFixed(2);
+  $("rsi-kind").textContent = jump?.rsi == null ? "jump to measure" : jump.rebound ? "rebound jump" : "jump from standing";
+  $("takeoff").textContent = jump ? jump.velocity.toFixed(2) : "--";
+  $("height").textContent = jump ? `jump height ${Math.round(100 * jump.height)} cm` : "jump to measure";
+  for (const cell of sides) {
+    const { percent, left, right } = body.symmetry.of(cell.dataset.symmetry);
+    cell.querySelector("span").textContent = percent === null ? "--" : `${Math.round(percent)}%`;
+    cell.querySelector("small").textContent = `L ${degrees(left)}  R ${degrees(right)}`;
+  }
+  for (const cell of ranges) {
+    const ends = record.range.ends[cell.dataset.range];
+    cell.textContent = ends ? `${Math.round(ends.min) || 0}° to ${Math.round(ends.max) || 0}°` : "--"; // `|| 0` avoids "-0"
+  }
+}
+
+// The floor and hip heights come straight from the picture, because smoothing would blur the moments of take-off and landing.
+function trackMoves(picture, placed, angles, t) {
+  body.symmetry.step(angles);
+  record.range.step(angles);
+  const height = (i) => (0.5 - picture[i].y) * video.videoHeight * body.metre;
+  const feet = [29, 30, 31, 32];
+  if (placed && feet.every((i) => picture[i].y <= 1)) {
+    body.metre = body.metre === null ? placed.metre : body.metre + 0.03 * (placed.metre - body.metre);
+    const before = body.jumps.result;
+    body.jumps.step(t, Math.min(...feet.map(height)), (height(23) + height(24)) / 2);
+    if (body.jumps.result !== before) recordJump(body.jumps.result);
+  }
+  showMoves();
 }
 
 // ---------- Tracking ----------
@@ -152,16 +212,24 @@ function track(now, frame) {
   body.seenAt = t;
   if (pace?.short && t - pace.short > 1) pace.works = true;
 
-  const seen = picture.map((p) => p.visibility >= 0.5 && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1);
+  const inside = picture.map((p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1);
+  const seen = picture.map((p, i) => inside[i] && p.visibility >= (body.seen?.[i] ? 0.45 : 0.55)); // two limits, so it cannot flicker
   const model = world.map((p, i) => ({ ...p, seen: seen[i] }));
-  const placed = placeInRoom(model, picture, video.videoWidth, video.videoHeight), found = placed?.points ?? model;
+  const placed = placeInRoom(model, picture, video.videoWidth, video.videoHeight, body.bones.lengths), found = placed?.points ?? model;
+  // Side-on, the guesses for the far side were as good as the readings of the near side. From behind they were not,
+  // so there a hidden point is not followed.
+  body.guessed = turnedAway(found) < 0.4 ? inside : seen;
+  const trust = trustIn(picture).map((share, i) => (body.guessed[i] ? share : 0));
   body.seen = seen;
-  body.points.step(found.flatMap((p) => [p.x, p.y]), t);
-  body.pointDepths.step(found.map((p) => p.z), t);
+  body.trust = trust;
+  body.points.step(found.flatMap((p) => [p.x, p.y]), t, trust.flatMap((share) => [share, share]));
+  body.pointDepths.step(found.map((p) => p.z), t, trust);
   const fixed = body.bones.apply(pointsAt(t));
   if (placed) trackHips(placed.hips, fixed, t);
   trackHands(picture, seen, placed, t);
-  showAngles(jointAngles(pointsAt(clock())));
+  const angles = jointAngles(pointsAt(clock()));
+  showAngles(angles, jointAngles(pointsAt(clock(), body.guessed)));
+  trackMoves(picture, placed, angles, t);
   showSkeleton(true);
 
   frameTimes.push(performance.now());
@@ -199,13 +267,13 @@ const clock = () => (webcam ? performance.now() / 1000 : video.currentTime);
 
 // Places the skeleton where the body is by now. The screen calls this more often than the camera sends pictures.
 function drawBody() {
-  const now = clock(), points = pointsAt(now);
+  const now = clock(), points = pointsAt(now, body.guessed);
   poseSkeleton(body.bones.apply(points, false), points, handsAt(now), hipsAt(now));
 }
 
-function pointsAt(t) {
+function pointsAt(t, shown = body.seen) {
   const flat = body.points.at(t), depths = body.pointDepths.at(t);
-  return withCentres(body.seen.map((seen, i) => ({ x: flat[2 * i], y: flat[2 * i + 1], z: depths[i], seen })));
+  return withCentres(shown.map((seen, i) => ({ x: flat[2 * i], y: flat[2 * i + 1], z: depths[i], seen })));
 }
 
 // Looks for the hands. From 2 to 3 metres away a hand is too small for the hand model, so it gets a close-up of one hand at a time.
@@ -240,13 +308,11 @@ function handsAt(t) {
   });
 }
 
-// The first 15 frames set the starting spot and the height of the floor.
+// Keeps the resting spot and the height of the floor.
 function trackHips(found, fixed, t) {
-  const { start } = body, [x, y] = body.hips.step([found.x, found.y], t), [z] = body.hipDepth.step([found.z], t);
-  if (start.n >= 15) return;
-  start.n += 1;
-  const foot = Math.max(...fixed.slice(29, 33).map((p) => p.y));
-  for (const [key, value] of Object.entries({ x, y, z, foot })) start[key] += (value - start[key]) / start.n;
+  const { start, trust } = body, sure = Math.max(trust[23], trust[24]);
+  const [x, y] = body.hips.step([found.x, found.y], t, [sure, sure]), [z] = body.hipDepth.step([found.z], t, [sure]);
+  settle(start, { x, y, z, foot: Math.max(...fixed.slice(29, 33).map((p) => p.y)) }, t);
 }
 
 // Hip position in the scene.
@@ -274,6 +340,7 @@ function closeSource() {
   frameTimes.length = 0;
   showSkeleton(false);
   showAngles(null);
+  showMoves();
   $("webcam").textContent = "Start webcam";
   $("hint").textContent = START_HINT;
   $("hint").hidden = false;
@@ -296,6 +363,7 @@ $("webcam").onclick = async () => {
       audio: false,
       video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
     });
+    newRecord();
     webcam.getVideoTracks()[0].onended = () => {
       closeSource();
       say("The camera was disconnected. Connect it and start again.", true);
@@ -322,6 +390,7 @@ $("file").onchange = () => {
   $("file").value = ""; // so the same file can be opened again
   if (!file) return;
   closeSource();
+  newRecord();
   $("picture").classList.remove("mirrored");
   $("hint").hidden = true;
   video.controls = true;

@@ -7,7 +7,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).parent
-NEEDED = ("node_modules/three", "node_modules/@mediapipe/tasks-vision", "models/pose_landmarker_full.task", "models/hand_landmarker.task", "models/skeleton.glb")
+NEEDED = ("node_modules/three", "node_modules/@mediapipe/tasks-vision", "models/pose_landmarker_full.task", "models/hand_landmarker.task", "models/face_landmarker.task", "models/skeleton.glb")
 PORT = 8765
 URL = f"http://localhost:{PORT}/"
 # connect-src 'self' also stops MediaPipe sending its usage metrics to Google.

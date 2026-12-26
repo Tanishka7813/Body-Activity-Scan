@@ -67,6 +67,23 @@ First test with the user's own webcam, the same evening, one minute of tracking 
   webcam is stopped, the camera gets its own exposure back.
 - The hands were found in 97% of the looks. The tightest fists were drawn 91 to 97% closed.
 
+## Every view, and hidden points
+
+Added on 2026-12-24, because the skeleton failed from the side and back and hidden parts shook. Measured with a drawn figure in 7 poses,
+each from 8 directions.
+
+- Side-on, the model's guesses for the far side were as good as its readings of the near side, so they are drawn and shown with a `~`.
+  From behind, its guesses for covered arms were 35 to 68 degrees off, so those stay faint and `--`.
+- A point is smoothed harder the less the camera sees it. Covered arms seen from behind shook 53 mm a picture before and 4 mm after;
+  legs below the picture 22 mm before and 2.5 mm after.
+- From behind, the model makes the foot far too short. The toe is moved along its line of sight until the foot is 15 cm long.
+- Doing the same for arms and legs was tried and rejected: it gained 2 to 5 degrees at some joints and lost as much at others.
+
+## Jumps and symmetry
+
+Added on 2026-12-24 (`moves.js`). Take-off velocity comes from the time in the air, because timing is better than height with one camera.
+Both feet must rise 4 cm and the hips must rise too. The moments are worked out between pictures, and the time below 4 cm is added back.
+
 ## The hands
 
 Added on 2026-12-23, because the body model gives only three rough points per hand.
@@ -80,6 +97,17 @@ Added on 2026-12-23, because the body model gives only three rough points per ha
 - In a drawn fist the model bent the middle joints about right (86 of 95 degrees) but the knuckles too little (55 of 80).
   So a finger with a fully bent middle joint gets a knuckle to match. That brought the knuckles to 78.
 - Each finger bone keeps the length it has in the skeleton file. Only its direction follows the hand model.
+
+## The face
+
+Added on 2026-12-25 (`face.js`, `face-head.js`, `face-metrics.js`, `face-worker.js`).
+
+- MediaPipe's face model gives 468 points and expression scores from a close-up of the face. The 3D face is built from those points.
+- It runs on the processor, in two workers that take turns. On the graphics card it cut the skeleton from 27 to 17 pictures a second.
+- `face.js` reads the skeleton's results by wrapping `PoseLandmarker.detectForVideo`, so `app.js` does not depend on the face panel.
+  When the face model loses the face, the head follows the ears and nose of the body model.
+- The skin colour is fixed. Taking it from the camera, and showing the camera picture on the face, were both tried and turned down by the user.
+- Female or male is only a guess from hair length. The buttons to choose it were removed at the user's request.
 
 ## The skeleton
 

@@ -48,7 +48,6 @@ section { position: relative; overflow: hidden; border-radius: 8px; min-height: 
 #picture.mirrored video { transform: scaleX(-1); }
 .hint { pointer-events: none; position: absolute; inset: 0; margin: auto; height: fit-content; max-width: 26em; padding: 0 24px; text-align: center; color: #fff; font-size: 1.125rem; line-height: 1.5; }
 #scene canvas { display: block; }
-#front { position: absolute; right: 10px; top: 10px; }
 
 .tag {
   position: absolute;
@@ -66,16 +65,18 @@ section { position: relative; overflow: hidden; border-radius: 8px; min-height: 
 
 table { width: 100%; border-collapse: collapse; table-layout: fixed; background: #fff; border-radius: 8px; }
 caption { caption-side: bottom; padding-top: 6px; text-align: left; color: var(--muted); font-size: 0.875rem; }
-th, td { padding: 4px 10px; text-align: center; }
+th, td { padding: 3px 6px; text-align: center; }
 thead th { color: var(--muted); font-weight: 600; padding-top: 10px; }
 tbody tr + tr { border-top: 1px solid var(--line); }
-tbody th { font-size: 1.25rem; }
+tbody th { font-size: clamp(0.875rem, 1.4vw, 1.25rem); }
 /* Large enough to read from a few steps away. */
-tbody td { font-size: clamp(1.5rem, 4vw, 3.75rem); line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; }
-tbody small { display: block; font-size: clamp(0.75rem, 1.3vw, 1.125rem); }
+tbody td { font-size: clamp(1.25rem, 2vw, 2.25rem); line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+tbody small { display: block; font-size: clamp(0.75rem, 0.9vw, 1rem); }
 tr.left th, tr.left td:not([rowspan]) { color: var(--left); }
 tr.right th, tr.right td { color: var(--right); }
-td[rowspan] { border-left: 1px solid var(--line); }
+td[rowspan], td[colspan] { border-left: 1px solid var(--line); }
+.symmetry small { white-space: pre; }
+#jump { font: inherit; font-size: 1rem; min-height: 32px; max-width: 100%; }
 
 @media (max-width: 700px) {
   body { height: auto; padding: 10px; }
@@ -83,4 +84,5 @@ td[rowspan] { border-left: 1px solid var(--line); }
   table { table-layout: auto; }
   th, td { padding: 4px 2px; font-size: 0.75rem; }
   tbody th { font-size: 0.875rem; }
+  .symmetry small { white-space: normal; }
 }
