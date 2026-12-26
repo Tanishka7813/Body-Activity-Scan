@@ -1,6 +1,6 @@
 // The 3D head: a model, not a picture. The face is the person's own 468 tracked points, so every expression carries over as it is.
 // The skin and hair colours are fixed, not the person's. The face model has no points for a tongue, so that is a shape of its own.
-// The back of the head, ears and neck are not tracked: they are simple shapes that follow the face, in the same colours.
+// The back of the head and the ears are not tracked: they are simple shapes that follow the face, in the same colours.
 // All sizes are mm in the head's own axes, from the middle of the eyes: x to the person's left, y up, z forward.
 
 import { FaceLandmarker } from "@mediapipe/tasks-vision";
@@ -33,8 +33,8 @@ const EYEBALL = 12;
 
 // What makes the head a woman's or a man's. `jaw` widens the lower face, `brow` thins the eyebrows, `lash` is in mm.
 export const LOOKS = {
-  female: { longHair: true, hair: 0x3a2318, lips: 0xc4545c, jaw: -0.06, brow: 0.14, lash: 2.4, stubble: 0, neck: 0.82 },
-  male: { longHair: false, hair: 0x17120f, lips: 0xb0705f, jaw: 0.05, brow: -0.12, lash: 1.2, stubble: 0.3, neck: 1.08 },
+  female: { longHair: true, hair: 0x3a2318, lips: 0xc4545c, jaw: -0.06, brow: 0.14, lash: 2.4, stubble: 0 },
+  male: { longHair: false, hair: 0x17120f, lips: 0xb0705f, jaw: 0.05, brow: -0.12, lash: 1.2, stubble: 0.3 },
 };
 
 // How far the skull reaches in a direction. A power above 2 makes it fuller than an ellipsoid, as a real skull is.
@@ -204,8 +204,6 @@ export function makeHead() {
     ear.scale.set(6, 29, 17);
     return ear;
   });
-  const neck = add(group, new THREE.CylinderGeometry(48, 58, 105, 40), ears[0].material);
-  neck.position.set(0, NECK.y - 38, NECK.z);
 
   const set = (geometry, i, { x, y, z }) => geometry.attributes.position.setXYZ(i, x, y, z);
   const done = (geometry) => {
@@ -227,7 +225,6 @@ export function makeHead() {
       hairPaint.color.copy(hairTone.set(look.hair));
       mane.visible = look.longHair;
       for (const ear of ears) ear.visible = !look.longHair; // they are under the hair
-      neck.scale.set(look.neck, 1, look.neck);
     },
     pose(points, matrix, closed, eyes, reach) {
       const p = points.slice(0, FACE_POINTS).map(({ x, y, z }) => vec(x, y, z));
